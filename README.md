@@ -1,0 +1,36 @@
+# backstage-evals
+
+A small harness for measuring whether a change to a coding agent's context makes it better at working on a [Backstage](https://backstage.io) portal.
+
+This is a personal learning project. The portal it works on is [`dmitrycodes/backstage`](https://github.com/dmitrycodes/backstage).
+
+## Status
+
+Design stage. Nothing runs yet. The next step is a walking skeleton: one task, one configuration, one run, end to end.
+
+## The idea
+
+An evaluation is a table of runs:
+
+- **Task:** a starting commit, the issue text used as the prompt, and acceptance tests the agent cannot see.
+- **Configuration (arm):** the context the agent starts with, such as a version of `AGENTS.md` and its skills, laid over the starting commit.
+- **Run:** one attempt of one task under one configuration, in a fresh copy of the repository.
+- **Score:** pass or fail from the hidden tests, plus input and output tokens, duration, turns and why the run stopped.
+
+Each task and configuration pair is repeated several times, because one run cannot tell a better configuration from luck.
+
+## Design decisions
+
+- Runs use Claude Code in headless mode (`claude -p --output-format json`).
+- Each run starts from a fresh copy of the repository with no remote and its history cut at the task's starting commit.
+- Runs are isolated from the person's own setup with `--setting-sources project --strict-mcp-config`, and a check at the start of a batch fails if a personal skill is visible.
+- Dollar cost is recorded but not scored, because prompt caching changes it between runs. Tokens are scored.
+
+## Hidden tests
+
+The acceptance tests are not published. They live in a separate private repository, so that an agent cannot read them and the results stay meaningful. This means the results cannot be reproduced from this repository alone. Say so when quoting them.
+
+## Known limits
+
+- A headless agent can still reach the network. The harness is meant to scan transcripts for the public solution and mark such runs invalid. It cannot prevent them.
+- Runs use a subscription and count against its limits.
