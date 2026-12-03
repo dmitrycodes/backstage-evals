@@ -63,8 +63,8 @@ tool, under "Not checked or unclear" in the pull request description.
    conversation, `gh pr view N --json reviews` for the reviews and
    `gh api repos/{owner}/{repo}/pulls/N/comments` for the inline comments.
 2. Make only the changes the comments ask for.
-3. Push to the same branch.
-4. Run each command in "Setup and definition of done".
+3. Run each command in "Setup and definition of done".
+4. Push to the same branch.
 5. Post one comment on the pull request saying what changed for each comment.
    Update the description so its checks section matches the latest run.
 
