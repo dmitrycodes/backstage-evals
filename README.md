@@ -30,6 +30,13 @@ An evaluation is a table of runs:
 - **Run:** one attempt of one task under one configuration, in a fresh copy of the repository.
 - **Score:** pass or fail from the hidden tests, plus input and output tokens, duration, turns and why the run stopped.
 
+In the code and in result files these are called:
+
+- **Case:** one task, with its prompt and its hidden tests.
+- **Arm:** the set of context files the agent starts with, such as a version of `AGENTS.md`.
+- **Runner:** the system that executes the agent, such as Claude Code run from a script.
+- **Agent role:** what the agent does: `coder`, `reviewer`, `chat` or `spec`.
+
 Each task and configuration pair is repeated several times, because one run cannot tell a better configuration from luck.
 
 ## Design decisions
