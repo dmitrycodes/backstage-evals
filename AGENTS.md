@@ -41,6 +41,12 @@ The work is done when all four pass.
 - Keep to one change per PR, with no unrelated files.
 - Don't edit `AGENTS.md`, `CLAUDE.md`, `.github/` or `.pre-commit-config.yaml`
   unless the issue asks for it.
+- A test that expects an error checks the specific error, not only that some
+  error is raised or that a word appears in its message. To check which field a
+  Pydantic validation error points at, assert on the `loc` in
+  `exc.errors()`, not on the message text. A test for a missing field covers
+  every required field, or a test fails when a required field is added without
+  one.
 
 ## When asked to implement an issue
 
