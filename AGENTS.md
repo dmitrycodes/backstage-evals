@@ -54,20 +54,29 @@ The work is done when all four pass.
    description. Report the result of each command from step 4 there.
 
 Never report a criterion as done unless you checked it. If you cannot check
-one, report it as "could not check" and give the reason.
+one, report it as "could not check" and give the reason. A criterion that only
+CI can check is "could not check: left to CI".
+
+After opening the pull request, don't wait for its checks. The required checks
+decide whether it can merge. If one fails, a separate run handles it.
 
 List every choice the issue did not specify, such as a version, a name or a
 tool, under "Not checked or unclear" in the pull request description.
 
-## When asked to address the comments on a pull request
+## When asked to address the comments and failing checks on a pull request
 
 1. Read all the comments and reviews: `gh pr view N --comments` for the
    conversation, `gh pr view N --json reviews` for the reviews and
-   `gh api repos/{owner}/{repo}/pulls/N/comments` for the inline comments.
-2. Make only the changes the comments ask for.
+   `gh api repos/{owner}/{repo}/pulls/N/comments` for the inline comments. See
+   which checks failed with `gh pr checks N` and read the log of a failed run
+   with `gh run view --log-failed`. Look up the exact option in `gh ... --help`
+   instead of assuming it.
+2. Make only the changes the comments ask for and the changes needed to make
+   the failed checks pass.
 3. Run each command in "Setup and definition of done".
 4. Push to the same branch.
-5. Post one comment on the pull request saying what changed for each comment.
+5. Post one comment on the pull request saying what changed for each comment
+   and for each failed check.
    Update the description so its checks section matches the latest run.
 
 If a comment is unclear or conflicts with the issue, don't guess: reply on the
