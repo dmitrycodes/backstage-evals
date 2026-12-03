@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 SCHEMA_VERSION = 1
+KNOWN_SCHEMA_VERSIONS = {SCHEMA_VERSION}
 
 AgentRole = Literal["coder", "reviewer", "chat", "spec"]
 
@@ -44,7 +45,7 @@ class RunResult(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    schema_version: int = SCHEMA_VERSION
+    schema_version: int
     # Used as the file name, so only safe characters.
     run_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
     agent_role: AgentRole
@@ -52,7 +53,8 @@ class RunResult(BaseModel):
     model: str = Field(min_length=1)
     case: str = Field(min_length=1)
     arm: str = Field(min_length=1)
-    repeat: int = Field(ge=0)
+    # Counts from 1.
+    repeat: int = Field(ge=1)
     started_at: AwareDatetime
     duration_ms: int = Field(ge=0)
     turns: int = Field(ge=0)
@@ -74,7 +76,17 @@ class RunResult(BaseModel):
     passed: bool | None = None
 
     # Anything specific to one kind of agent, such as the diff for a coder.
-    extra: Any = None
+    details: Any = None
+
+    @field_validator("schema_version")
+    @classmethod
+    def _known_schema_version(cls, value: int) -> int:
+        if value not in KNOWN_SCHEMA_VERSIONS:
+            raise ValueError(
+                f"unknown schema version {value}, "
+                f"this code reads {sorted(KNOWN_SCHEMA_VERSIONS)}"
+            )
+        return value
 
     @field_validator("started_at")
     @classmethod
@@ -91,12 +103,22 @@ class RunResult(BaseModel):
 
 
 def write_result(result: RunResult, directory: Path = RAW_RESULTS_DIR) -> Path:
-    """Write a record as JSON under the raw results folder and return its path."""
+    """Write a record as JSON under the raw results folder and return its path.
+
+    Raises FileExistsError if a file for this run id exists; it is left untouched.
+    """
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{result.run_id}.json"
     # total_input is computed on read, so it is not stored.
     text = result.model_dump_json(indent=2, exclude={"tokens": {"total_input"}})
-    path.write_text(text + "\n", encoding="utf-8")
+    try:
+        # Mode "x" fails instead of replacing an existing file.
+        with path.open("x", encoding="utf-8") as file:
+            file.write(text + "\n")
+    except FileExistsError:
+        raise FileExistsError(
+            f"result file already exists, not overwriting: {path}"
+        ) from None
     return path
 
 

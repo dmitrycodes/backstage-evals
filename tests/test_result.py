@@ -27,7 +27,7 @@ def example(**overrides):
         "permission_denials": 0,
         "cost_usd": 0.12,
         "valid": True,
-        "extra": {"diff": "example", "files": [1, 2]},
+        "details": {"diff": "example", "files": [1, 2]},
     }
     data.update(overrides)
     return data
@@ -62,8 +62,9 @@ def test_total_input_is_computed_not_stored(tmp_path):
 
 def test_total_input_cannot_be_supplied():
     tokens = {"input": 1, "cache_creation": 1, "cache_read": 1, "output": 1}
-    with pytest.raises(ValidationError, match="total_input"):
+    with pytest.raises(ValidationError) as error:
         RunResult.model_validate(example(tokens={**tokens, "total_input": 99}))
+    assert error_locations(error) == [("tokens", "total_input")]
 
 
 @pytest.mark.parametrize("role", ["coder", "reviewer", "chat", "spec"])
@@ -71,21 +72,95 @@ def test_allowed_roles(role):
     assert RunResult.model_validate(example(agent_role=role)).agent_role == role
 
 
-def test_role_outside_allowed_fails_naming_field(tmp_path):
+def error_locations(error):
+    return [e["loc"] for e in error.value.errors()]
+
+
+def test_role_outside_allowed_fails_pointing_at_field(tmp_path):
     path = tmp_path / "bad.json"
     path.write_text(json.dumps(example(agent_role="planner")))
-    with pytest.raises(ValidationError, match="agent_role"):
+    with pytest.raises(ValidationError) as error:
         read_result(path)
+    assert error_locations(error) == [("agent_role",)]
 
 
-@pytest.mark.parametrize("field", ["run_id", "runner", "model", "case", "arm", "turns"])
-def test_missing_common_field_fails_naming_field(tmp_path, field):
+TOKEN_FIELDS = ["input", "cache_creation", "cache_read", "output"]
+REQUIRED_TOP_LEVEL = [
+    "schema_version",
+    "run_id",
+    "agent_role",
+    "runner",
+    "model",
+    "case",
+    "arm",
+    "repeat",
+    "started_at",
+    "duration_ms",
+    "turns",
+    "tokens",
+    "subtype",
+    "stop_reason",
+    "terminal_reason",
+    "permission_denials",
+    "cost_usd",
+    "valid",
+]
+
+
+@pytest.mark.parametrize("field", REQUIRED_TOP_LEVEL)
+def test_missing_required_field_points_at_it(tmp_path, field):
     data = example()
     del data[field]
     path = tmp_path / "bad.json"
     path.write_text(json.dumps(data))
-    with pytest.raises(ValidationError, match=field):
+    with pytest.raises(ValidationError) as error:
         read_result(path)
+    assert error_locations(error) == [(field,)]
+
+
+@pytest.mark.parametrize("field", TOKEN_FIELDS)
+def test_missing_token_count_points_at_it(tmp_path, field):
+    data = example()
+    del data["tokens"][field]
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValidationError) as error:
+        read_result(path)
+    assert error_locations(error) == [("tokens", field)]
+
+
+def test_every_field_without_a_default_is_tested():
+    required = {name for name, f in RunResult.model_fields.items() if f.is_required()}
+    assert required == set(REQUIRED_TOP_LEVEL)
+
+
+def test_unknown_schema_version_is_rejected_naming_it(tmp_path):
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps(example(schema_version=99)))
+    with pytest.raises(ValidationError, match="unknown schema version 99") as error:
+        read_result(path)
+    assert error_locations(error) == [("schema_version",)]
+
+
+@pytest.mark.parametrize("repeat", [0, -1])
+def test_repeat_starts_at_one(repeat):
+    with pytest.raises(ValidationError) as error:
+        RunResult.model_validate(example(repeat=repeat))
+    assert error_locations(error) == [("repeat",)]
+
+
+def test_repeat_one_is_accepted():
+    assert RunResult.model_validate(example(repeat=1)).repeat == 1
+
+
+def test_write_does_not_replace_existing_file(tmp_path):
+    first = RunResult.model_validate(example())
+    path = write_result(first, tmp_path)
+    before = path.read_text()
+    second = RunResult.model_validate(example(model="another-model"))
+    with pytest.raises(FileExistsError, match="run-0001"):
+        write_result(second, tmp_path)
+    assert path.read_text() == before
 
 
 def test_invalid_run_needs_reason():
@@ -109,19 +184,23 @@ def test_start_time_is_normalised_to_utc():
 
 
 def test_start_time_without_zone_is_rejected():
-    with pytest.raises(ValidationError, match="started_at"):
+    with pytest.raises(ValidationError) as error:
         RunResult.model_validate(example(started_at="2026-01-02T03:04:05"))
+    assert error_locations(error) == [("started_at",)]
 
 
-@pytest.mark.parametrize("extra", [None, 1, "text", [1, {"a": None}], {"a": {"b": 2}}])
-def test_extra_accepts_any_json(tmp_path, extra):
-    record = RunResult.model_validate(example(extra=extra))
-    assert read_result(write_result(record, tmp_path)).extra == extra
+@pytest.mark.parametrize(
+    "details", [None, 1, "text", [1, {"a": None}], {"a": {"b": 2}}]
+)
+def test_details_accepts_any_json(tmp_path, details):
+    record = RunResult.model_validate(example(details=details))
+    assert read_result(write_result(record, tmp_path)).details == details
 
 
 def test_run_id_cannot_escape_directory():
-    with pytest.raises(ValidationError, match="run_id"):
+    with pytest.raises(ValidationError) as error:
         RunResult.model_validate(example(run_id="../evil"))
+    assert error_locations(error) == [("run_id",)]
 
 
 def test_default_directory_is_ignored_raw_results(tmp_path, monkeypatch):
