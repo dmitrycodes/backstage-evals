@@ -33,6 +33,20 @@ section is filled in then. Until then, run `pre-commit run --all-files`.
 - Don't edit `AGENTS.md`, `CLAUDE.md`, `.github/` or `.pre-commit-config.yaml`
   unless the issue asks for it.
 
+## When asked to implement an issue
+
+1. Read the issue with `gh issue view N`, including its criteria.
+2. Work to the end without waiting for a reply.
+3. Check each criterion.
+4. Open a pull request that closes the issue (`Closes #N`). The branch name
+   contains the issue number. Fill in `.github/pull_request_template.md` for the
+   description.
+
+Never report a criterion as done unless you checked it. If you cannot check
+one, report it as "could not check" and give the reason. If the issue is
+unclear, stop: open no pull request, comment on the issue saying what is
+unclear, and end the run.
+
 ## When stuck
 
 Don't guess. Stop and end the run, then say what is unclear in your final
