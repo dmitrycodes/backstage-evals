@@ -1,0 +1,14 @@
+# Run output: transcripts and raw results can contain paths and environment values.
+runs/
+results/raw/
+
+# Secrets
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
