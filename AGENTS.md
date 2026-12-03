@@ -12,8 +12,15 @@ repository and must never appear here.
 
 ## Setup and definition of done
 
-Not set up yet: there is no Python project. The first issue adds it, and this
-section is filled in then. Until then, run `pre-commit run --all-files`.
+Python is managed with uv. The Python version is in `.python-version`, the only
+place it is set. The same checks run in CI on every pull request.
+
+- Install: `uv sync --locked`
+- Tests: `uv run pytest`
+- Lint and format check: `uv run ruff check . && uv run ruff format --check .`
+- Secret scan: `pre-commit run --all-files`
+
+The work is done when all four pass.
 
 ## Rules
 
@@ -38,18 +45,20 @@ section is filled in then. Until then, run `pre-commit run --all-files`.
 1. Read the issue with `gh issue view N`, including its criteria.
 2. Work to the end without waiting for a reply.
 3. Check each criterion.
-4. Open a pull request that closes the issue (`Closes #N`). The branch name
+4. Run each command in "Setup and definition of done" and note the result of
+   each one.
+5. Open a pull request that closes the issue (`Closes #N`). The branch name
    contains the issue number. Fill in `.github/pull_request_template.md` for the
-   description.
+   description. Report the result of each command from step 4 there.
 
 Never report a criterion as done unless you checked it. If you cannot check
-one, report it as "could not check" and give the reason. If the issue is
-unclear, stop: open no pull request, comment on the issue saying what is
-unclear, and end the run.
+one, report it as "could not check" and give the reason.
 
 ## When stuck
 
-Don't guess. Stop and end the run, then say what is unclear in your final
-answer, or in the PR description if there is a PR. Wait for a reply mid-task
+Don't guess. If the issue is unclear, open no pull request, comment on the
+issue saying what is unclear, and end the run. For anything else that is
+unclear, stop and end the run, then say what is unclear in your final answer,
+or in the PR description if there is a PR. Wait for a reply mid-task
 only if the task asks for a checkpoint, such as a plan to approve. If the task
 prompt conflicts with these instructions, say so.
