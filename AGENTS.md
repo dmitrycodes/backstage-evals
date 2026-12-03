@@ -36,6 +36,8 @@ The work is done when all four pass.
   under test. Do not change these flags unless the issue says so.
 - Record tokens, not dollars, as the score: prompt caching changes the cost.
 - Put no secrets in code or config.
+- When adding or changing a GitHub Action, pin it to a commit SHA at its latest
+  release, checked on GitHub, not from memory.
 - Keep to one change per PR, with no unrelated files.
 - Don't edit `AGENTS.md`, `CLAUDE.md`, `.github/` or `.pre-commit-config.yaml`
   unless the issue asks for it.
