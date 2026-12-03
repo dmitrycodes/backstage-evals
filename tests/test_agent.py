@@ -30,6 +30,17 @@ elif mode == "fail":
     print("boom", file=sys.stderr)
     print("partial")
     sys.exit(3)
+elif mode == "fail_json":
+    print(json.dumps({{"subtype": "error_max_turns", "is_error": True}}))
+    sys.exit(1)
+elif mode == "fail_text":
+    print("not json at all")
+    sys.exit(2)
+elif mode == "linger":
+    import subprocess
+    child = subprocess.Popen(["sleep", "25"])
+    open(os.environ["CHILD_PID_FILE"], "w").write(str(child.pid))
+    print(json.dumps({{"subtype": "success"}}))
 elif mode == "text":
     print("not json")
 elif mode == "array":
@@ -149,24 +160,85 @@ def test_timeout_stops_the_whole_process(
         pytest.fail("the child process is still running")
 
 
-def test_non_zero_exit(fake: str, run_dir: Path, monkeypatch):
+def test_non_zero_exit_without_json(fake: str, run_dir: Path, monkeypatch):
     monkeypatch.setenv("FAKE_MODE", "fail")
     out = run_agent("hi", run_dir, AgentSettings(command=fake))
     assert out.json is None
     assert out.exit_code == 3
     assert out.stderr.strip() == "boom"
-    assert "code 3" in out.problem
+    assert out.problem.startswith("output is not one JSON object")
+    assert "partial" in out.problem
+
+
+def test_non_zero_exit_keeps_the_json(fake: str, run_dir: Path, monkeypatch):
+    monkeypatch.setenv("FAKE_MODE", "fail_json")
+    out = run_agent("hi", run_dir, AgentSettings(command=fake))
+    assert out.json == {"subtype": "error_max_turns", "is_error": True}
+    assert out.exit_code == 1
+    assert out.problem == "exited with code 1"
+
+
+def test_non_zero_exit_with_text_shows_the_start_of_the_output(
+    fake: str, run_dir: Path, monkeypatch
+):
+    monkeypatch.setenv("FAKE_MODE", "fail_text")
+    out = run_agent("hi", run_dir, AgentSettings(command=fake))
+    assert out.json is None
+    assert out.exit_code == 2
+    assert out.problem == "output is not one JSON object: not json at all\n"
+
+
+def test_exit_zero_with_text_shows_the_start_of_the_output(
+    fake: str, run_dir: Path, monkeypatch
+):
+    monkeypatch.setenv("FAKE_MODE", "text")
+    out = run_agent("hi", run_dir, AgentSettings(command=fake))
+    assert out.json is None
+    assert out.problem == "output is not one JSON object: not json\n"
+
+
+def test_long_output_is_cut_to_200_characters_in_the_problem(
+    run_dir: Path, tmp_path: Path
+):
+    path = tmp_path / "long"
+    path.write_text(f"#!{sys.executable}\nprint('x' * 500)\n")
+    path.chmod(path.stat().st_mode | stat.S_IXUSR)
+    out = run_agent("hi", run_dir, AgentSettings(command=str(path)))
+    assert out.problem == "output is not one JSON object: " + "x" * 200
+
+
+def test_lingering_child_does_not_delay_or_change_the_result(
+    fake: str, run_dir: Path, tmp_path: Path, monkeypatch
+):
+    pid_file = tmp_path / "child.pid"
+    monkeypatch.setenv("FAKE_MODE", "linger")
+    monkeypatch.setenv("CHILD_PID_FILE", str(pid_file))
+    began = time.monotonic()
+    out = run_agent("hi", run_dir, AgentSettings(command=fake, timeout_seconds=8))
+    assert time.monotonic() - began < 6
+    assert out.json == {"subtype": "success"}
+    assert out.exit_code == 0
+    assert out.problem == ""
+    child = int(pid_file.read_text())
+    for _ in range(50):
+        try:
+            os.kill(child, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.1)
+    else:
+        pytest.fail("the child process is still running")
 
 
 @pytest.mark.parametrize("mode", ["text", "array"])
 def test_output_that_is_not_one_json_object(
     fake: str, run_dir: Path, monkeypatch, mode
 ):
-    monkeypatch.setenv("FAKE_MODE", mode)
+    monkeypatch.setenv("FAKE_MODE", "array")
     out = run_agent("hi", run_dir, AgentSettings(command=fake))
     assert out.json is None
     assert out.exit_code == 0
-    assert "not one JSON object" in out.problem
+    assert out.problem == "output is not one JSON object: [1, 2]\n"
 
 
 def test_program_that_does_not_exist(run_dir: Path, tmp_path: Path):

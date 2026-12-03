@@ -5,6 +5,7 @@ import os
 import signal
 import subprocess
 import tempfile
+import threading
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -32,7 +33,7 @@ class AgentOutput:
     stderr: str
     started_at: datetime
     duration_ms: int
-    problem: str  # empty when the run produced a usable JSON object
+    problem: str  # empty only when the exit code is 0 and json is set
 
 
 def build_args(settings: AgentSettings) -> list[str]:
@@ -66,6 +67,12 @@ def run_agent(
 ) -> AgentOutput:
     """Run Claude Code in `run_dir` with `prompt` on standard input.
 
+    Waits for the process itself to exit, within the timeout, then kills its
+    whole process group and reads what is left on the pipes. `json` holds
+    standard output when it is one JSON object, whatever the exit code, except
+    after a timeout. `problem` is empty only when the exit code is 0 and `json`
+    is set.
+
     Raises ValueError, naming the path, if `run_dir` is not a folder. Every
     other failure is reported in `problem` instead of raised.
     """
@@ -97,35 +104,48 @@ def run_agent(
         except OSError as exc:
             problem = f"could not start {settings.command!r}: {exc}"
         else:
+            chunks: dict[str, str] = {"out": "", "err": ""}
+
+            def read(name: str, pipe) -> None:
+                chunks[name] = pipe.read()
+
+            def feed() -> None:
+                try:
+                    proc.stdin.write(prompt)
+                    proc.stdin.close()
+                except OSError:
+                    pass
+
+            threads = [
+                threading.Thread(target=read, args=("out", proc.stdout), daemon=True),
+                threading.Thread(target=read, args=("err", proc.stderr), daemon=True),
+                threading.Thread(target=feed, daemon=True),
+            ]
+            for thread in threads:
+                thread.start()
             try:
-                stdout, stderr = proc.communicate(
-                    prompt, timeout=settings.timeout_seconds
-                )
-                exit_code = proc.returncode
+                exit_code = proc.wait(timeout=settings.timeout_seconds)
             except subprocess.TimeoutExpired:
-                _kill_group(proc)
-                stdout, stderr = proc.communicate()
                 problem = f"timed out after {settings.timeout_seconds} seconds"
-            except BaseException:
-                _kill_group(proc)
-                proc.wait()
-                raise
             finally:
                 # Also stops anything the process left running.
                 _kill_group(proc)
+                proc.wait()
+                for thread in threads:
+                    thread.join(timeout=5)
+            stdout, stderr = chunks["out"], chunks["err"]
 
     duration_ms = int((time.monotonic() - start) * 1000)
     parsed: dict[str, Any] | None = None
-    if not problem:
-        if exit_code != 0:
-            problem = f"exited with code {exit_code}"
+    if exit_code is not None:
+        try:
+            value = json.loads(stdout)
+        except json.JSONDecodeError:
+            value = None
+        if isinstance(value, dict):
+            parsed = value
+            if exit_code != 0:
+                problem = f"exited with code {exit_code}"
         else:
-            try:
-                value = json.loads(stdout)
-            except json.JSONDecodeError:
-                value = None
-            if isinstance(value, dict):
-                parsed = value
-            else:
-                problem = "output is not one JSON object"
+            problem = f"output is not one JSON object: {stdout[:200]}"
     return AgentOutput(parsed, exit_code, stderr, started_at, duration_ms, problem)
