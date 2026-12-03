@@ -12,3 +12,5 @@
 ## Checks run and the result of each
 
 ## Not checked or unclear
+
+<!-- Also list every choice the issue did not specify, such as a version, a name or a tool. -->
