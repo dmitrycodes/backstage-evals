@@ -32,7 +32,7 @@ An evaluation is a table of runs:
 
 In the code and in result files these are called:
 
-- **Case:** one task, with its prompt and its hidden tests.
+- **Case:** one task, with its prompt and the name of its hidden tests. Case definitions are public, in the `cases` folder. The hidden tests are kept elsewhere.
 - **Arm:** the set of context files the agent starts with, such as a version of `AGENTS.md`.
 - **Runner:** the system that executes the agent, such as Claude Code run from a script.
 - **Agent role:** what the agent does: `coder`, `reviewer`, `chat` or `spec`.
