@@ -1,0 +1,42 @@
+name: Simple change
+description: For a small change where nothing is left to decide.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you want, or what is wrong?
+      description: Say it in your own words. What do you see, and what should happen instead?
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: How will we know it is done?
+      description: |
+        Write one line for each thing someone could see or check.
+        Avoid vague words such as "works well" or "is cleaner".
+      value: '- [ ] '
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where did this come from?
+      description: Links, logs, a page or a note.
+    validations:
+      required: false
+  - type: textarea
+    id: unchanged
+    attributes:
+      label: What must not change?
+      description: Say it in plain language.
+    validations:
+      required: false
+  - type: checkboxes
+    id: small
+    attributes:
+      label: This is small
+      description: If you cannot tick this, the work needs a written spec instead of this form.
+      options:
+        - label: 'This is small: one area, nothing left to decide.'
+          required: true
