@@ -6,7 +6,20 @@ This is a personal learning project. The portal it works on is [`dmitrycodes/bac
 
 ## Status
 
-Design stage. Nothing runs yet. The next step is a walking skeleton: one task, one configuration, one run, end to end.
+Design stage. The Python project is set up, but there is no harness code yet. The next step is a walking skeleton: one task, one configuration, one run, end to end.
+
+## Running the checks
+
+Needs [uv](https://docs.astral.sh/uv/) and [pre-commit](https://pre-commit.com).
+
+```sh
+uv sync --locked                                       # install from the lockfile
+uv run pytest                                          # tests
+uv run ruff check . && uv run ruff format --check .    # lint and format
+pre-commit run --all-files                             # secret scan (gitleaks)
+```
+
+CI runs the same checks on every pull request and on pushes to main.
 
 ## The idea
 
