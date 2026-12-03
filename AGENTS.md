@@ -71,10 +71,12 @@ tool, under "Not checked or unclear" in the pull request description.
    which checks failed with `gh pr checks N` and read the log of a failed run
    with `gh run view --log-failed`. Look up the exact option in `gh ... --help`
    instead of assuming it.
-2. Make only the changes the comments ask for.
+2. Make only the changes the comments ask for and the changes needed to make
+   the failed checks pass.
 3. Run each command in "Setup and definition of done".
 4. Push to the same branch.
-5. Post one comment on the pull request saying what changed for each comment.
+5. Post one comment on the pull request saying what changed for each comment
+   and for each failed check.
    Update the description so its checks section matches the latest run.
 
 If a comment is unclear or conflicts with the issue, don't guess: reply on the
