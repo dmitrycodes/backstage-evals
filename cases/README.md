@@ -11,6 +11,8 @@ prompt: |
   The text the agent receives, such as the text of an issue.
 ```
 
+Use the `.yaml` extension. A `.yml` file is an error, not ignored. Other files, such as this README, are ignored.
+
 All fields are required and no others are allowed. Case names must be unique.
 
 Hidden tests are never stored in this folder or anywhere in this repository.

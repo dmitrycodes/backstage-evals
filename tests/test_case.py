@@ -2,9 +2,8 @@ from pathlib import Path
 
 import pytest
 import yaml
-from pydantic import ValidationError
 
-from backstage_evals.case import load_case, load_cases
+from backstage_evals.case import CaseFileError, load_case, load_cases
 
 VALID = {
     "name": "made-up.case_1",
@@ -30,13 +29,15 @@ def test_loads_valid_case(tmp_path: Path) -> None:
 @pytest.mark.parametrize("field", list(VALID))
 def test_missing_field_names_the_field(tmp_path: Path, field: str) -> None:
     data = {k: v for k, v in VALID.items() if k != field}
-    with pytest.raises(ValidationError, match=field):
+    with pytest.raises(CaseFileError) as error:
         load_case(write(tmp_path / "a.yaml", data))
+    assert error.value.fields == (field,)
 
 
 def test_unknown_field_names_the_field(tmp_path: Path) -> None:
-    with pytest.raises(ValidationError, match="extra_field"):
+    with pytest.raises(CaseFileError) as error:
         load_case(write(tmp_path / "a.yaml", {**VALID, "extra_field": 1}))
+    assert error.value.fields == ("extra_field",)
 
 
 @pytest.mark.parametrize(
@@ -44,25 +45,33 @@ def test_unknown_field_names_the_field(tmp_path: Path) -> None:
     ["abc123", "0123456789abcdef0123456789abcdef0123456", "z" * 40, "A" * 40],
 )
 def test_bad_commit_names_the_field(tmp_path: Path, commit: str) -> None:
-    with pytest.raises(ValidationError, match="starting_commit"):
+    with pytest.raises(CaseFileError) as error:
         load_case(write(tmp_path / "a.yaml", {**VALID, "starting_commit": commit}))
+    assert error.value.fields == ("starting_commit",)
 
 
 @pytest.mark.parametrize("field", ["name", "hidden_tests"])
 @pytest.mark.parametrize("value", ["has space", "a/b", "..", "ü", ""])
 def test_unsafe_name_names_the_field(tmp_path: Path, field: str, value: str) -> None:
-    with pytest.raises(ValidationError, match=field):
+    with pytest.raises(CaseFileError) as error:
         load_case(write(tmp_path / "a.yaml", {**VALID, field: value}))
+    assert error.value.fields == (field,)
 
 
-def test_bad_repository_names_the_field(tmp_path: Path) -> None:
-    with pytest.raises(ValidationError, match="repository"):
-        load_case(write(tmp_path / "a.yaml", {**VALID, "repository": "no-slash"}))
+@pytest.mark.parametrize(
+    "repository", ["no-slash", "owner/.hidden", "owner/-dash", "owner/_x", "/name"]
+)
+def test_bad_repository_names_the_field(tmp_path: Path, repository: str) -> None:
+    with pytest.raises(CaseFileError) as error:
+        load_case(write(tmp_path / "a.yaml", {**VALID, "repository": repository}))
+    assert error.value.fields == ("repository",)
 
 
 def test_non_mapping_file_is_rejected(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="mapping"):
-        load_case(write(tmp_path / "a.yaml", ["a", "list"]))
+    path = write(tmp_path / "a.yaml", ["a", "list"])
+    with pytest.raises(CaseFileError, match="mapping") as error:
+        load_case(path)
+    assert error.value.path == path
 
 
 def test_load_cases_loads_all_sorted(tmp_path: Path) -> None:
@@ -75,9 +84,43 @@ def test_load_cases_loads_all_sorted(tmp_path: Path) -> None:
 def test_load_cases_rejects_duplicate_names(tmp_path: Path) -> None:
     write(tmp_path / "a.yaml", VALID)
     write(tmp_path / "b.yaml", VALID)
-    with pytest.raises(ValueError, match="duplicate case name"):
+    with pytest.raises(CaseFileError, match="duplicate case name") as error:
         load_cases(tmp_path)
+    assert str(tmp_path / "a.yaml") in str(error.value)
 
 
 def test_load_cases_on_empty_folder(tmp_path: Path) -> None:
     assert load_cases(tmp_path) == []
+
+
+def test_error_names_the_file_for_every_kind_of_failure(tmp_path: Path) -> None:
+    broken = tmp_path / "broken.yaml"
+    broken.write_text("name: [unclosed", encoding="utf-8")
+    not_utf8 = tmp_path / "binary.yaml"
+    not_utf8.write_bytes(b"\xff\xfe\x00")
+    wrong_type = write(tmp_path / "list.yaml", ["a"])
+    bad_field = write(tmp_path / "field.yaml", {**VALID, "starting_commit": "abc"})
+    for path in (broken, not_utf8, wrong_type, bad_field, tmp_path / "missing.yaml"):
+        with pytest.raises(CaseFileError) as error:
+            load_case(path)
+        assert error.value.path == path
+        assert str(path) in str(error.value)
+
+
+def test_load_cases_field_error_names_the_file(tmp_path: Path) -> None:
+    write(tmp_path / "good.yaml", {**VALID, "name": "good"})
+    bad = write(tmp_path / "bad.yaml", {**VALID, "name": "bad name"})
+    with pytest.raises(CaseFileError) as error:
+        load_cases(tmp_path)
+    assert error.value.path == bad
+    assert str(bad) in str(error.value)
+    assert error.value.fields == ("name",)
+
+
+def test_load_cases_rejects_yml_files(tmp_path: Path) -> None:
+    write(tmp_path / "good.yaml", {**VALID, "name": "good"})
+    yml = write(tmp_path / "other.yml", {**VALID, "name": "other"})
+    with pytest.raises(CaseFileError, match=r"\.yaml") as error:
+        load_cases(tmp_path)
+    assert error.value.path == yml
+    assert str(yml) in str(error.value)
