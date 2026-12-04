@@ -1,0 +1,13 @@
+name: no-manual-registration
+repository: dmitrycodes/backstage
+starting_commit: 1a1bf220b2d8f1501377118980a1d07b220a074f
+hidden_tests: no-manual-registration
+prompt: |
+  <!-- plan: no-manual-registration -->
+  Make declared locations the only way entities get into the catalog; the backend refuses runtime registration.
+
+  **Spec:** https://github.com/dmitrycodes/backstage-plans/blob/7d05c3d34810a7953b1940dbe12110409ad1441d/no-manual-registration/SPEC.md
+
+  **Done when** [acceptance criteria 1–15](https://github.com/dmitrycodes/backstage-plans/blob/7d05c3d34810a7953b1940dbe12110409ad1441d/no-manual-registration/SPEC.md#acceptance-criteria) pass.
+
+  Deliver as one pull request that closes this issue.
