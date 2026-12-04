@@ -124,3 +124,13 @@ def test_load_cases_rejects_yml_files(tmp_path: Path) -> None:
         load_cases(tmp_path)
     assert error.value.path == yml
     assert str(yml) in str(error.value)
+
+
+def test_cases_folder_has_no_manual_registration() -> None:
+    cases = {case.name: case for case in load_cases()}
+    case = cases["no-manual-registration"]
+    assert case.repository == "dmitrycodes/backstage"
+    assert case.starting_commit == "1a1bf220b2d8f1501377118980a1d07b220a074f"
+    assert case.hidden_tests == "no-manual-registration"
+    assert case.prompt.startswith("<!-- plan: no-manual-registration -->\n")
+    assert "1–15" in case.prompt
