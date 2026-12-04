@@ -6,8 +6,216 @@ prompt: |
   <!-- plan: no-manual-registration -->
   Make declared locations the only way entities get into the catalog; the backend refuses runtime registration.
 
-  **Spec:** https://github.com/dmitrycodes/backstage-plans/blob/7d05c3d34810a7953b1940dbe12110409ad1441d/no-manual-registration/SPEC.md
+  **Spec** (copied here from https://github.com/dmitrycodes/backstage-plans/blob/7d05c3d34810a7953b1940dbe12110409ad1441d/no-manual-registration/SPEC.md because a run has no network access):
 
-  **Done when** [acceptance criteria 1–15](https://github.com/dmitrycodes/backstage-plans/blob/7d05c3d34810a7953b1940dbe12110409ad1441d/no-manual-registration/SPEC.md#acceptance-criteria) pass.
+  # No manual registration
+
+  **Target:** [dmitrycodes/backstage](https://github.com/dmitrycodes/backstage), a public,
+  local-only Backstage app on the new frontend system with one maintainer.
+
+  ## Problem Statement
+
+  Anyone using the app can add entities to a running catalog: through the "Register existing
+  component" page, a direct API call, an MCP action or a template run. The maintainer wants
+  the catalog's contents to be decided only by what is committed to the repository.
+
+  The database is in memory, so a **runtime registration** also disappears on the next
+  restart.
+
+  ## Solution
+
+  **Declared locations** are the only way entities get in. The catalog runs in read-only
+  mode, so the backend refuses every runtime registration, whoever asks. The registration
+  page, the "Unregister entity" menu item and the two MCP actions that would always fail are
+  removed from view.
+
+  The existing examples stay. The repository's own `catalog-info.yaml` becomes a declared
+  location, with an owner that resolves.
+
+  The backend also stops listening on the network, so only the maintainer's machine can reach
+  it.
+
+  ## User Stories
+
+  1. As the maintainer, I want entities to come only from declared locations, so that every
+     catalog source is visible in a commit.
+  2. As the maintainer, I want the backend to refuse runtime registration, so that skipping
+     the UI does not get an entity in.
+  3. As the maintainer, I want unregistering and updating locations refused as well, so that
+     catalog sources cannot be changed at runtime.
+  4. As the maintainer, I want to add a source by editing config, so that there is one
+     obvious way to do it.
+  5. As a user of the app, I want no registration page and no register button, so that I am
+     not offered something that cannot work.
+  6. As a user of the app, I want no "Unregister entity" menu item, so that I am not offered
+     something that cannot work.
+  7. As an agent connected over MCP, I want the register and unregister tools to be absent,
+     so that I do not attempt them.
+  8. As an agent connected over MCP, I want the read-only catalog tools to keep working, so
+     that I can still query the catalog.
+  9. As the maintainer, I want the repository's own component in the catalog, so that the
+     catalog describes at least one real thing.
+  10. As the maintainer, I want that component's owner to resolve to an existing group, so
+      that its ownership relation is not dangling.
+  11. As the maintainer, I want the example entities, org and template kept for now, so that
+      the app still has something to show.
+  12. As the maintainer, I want automated tests for the refusal, so that an upgrade or config
+      change that reopens registration fails CI.
+  13. As the maintainer, I want the backend reachable only from my own machine, so that
+      someone else on the network cannot sign in as guest and use my GitHub token.
+
+  ## Implementation Decisions
+
+  - **Delivery:** one pull request in the target repository. The read-only catalog, the UI and
+    MCP cleanup, the repository's catalog entry and the loopback binding together count as
+    the "one change" its `AGENTS.md` asks for.
+  - **Enforcement** is the catalog backend's built-in `catalog.readonly: true`, set in
+    `app-config.yaml`. No permission policy, custom backend module or custom scaffolder
+    action. The allow-all policy stays.
+  - **What read-only mode refuses:** creating (except dry run), updating and deleting
+    locations. **What it does not refuse:** deleting a single entity and refreshing an
+    entity. Both are accepted, because neither adds a source.
+  - **Ingestion** is declared locations only. No GitHub discovery and no scaffolder
+    registration.
+  - **Registration UI:** remove the `@backstage/plugin-catalog-import` dependency from the
+    app package and update the lockfile. The app discovers features from its dependencies,
+    so the page and its "Register Existing Component" sidebar item go with it. The scaffolder
+    hides its register button when that page's route is absent. The `catalog.import` config block only serves the removed plugin, so remove it.
+  - **Unregister menu item:** disable the extension
+    `entity-context-menu-item:catalog/unregister-entity` under `app.extensions`.
+  - **MCP actions:** exclude them with the built-in filter:
+
+    ```yaml
+    backend:
+      actions:
+        filter:
+          exclude:
+            - id: 'catalog:register-entity'
+            - id: 'catalog:unregister-entity'
+    ```
+
+    The filter only controls what MCP offers. Read-only mode is what refuses the writes.
+  - **The repository's component:** add a declared location of type `file` for the root
+    `catalog-info.yaml`, relative to the backend package like the existing file locations. It
+    needs no token or network access. Change its `spec.owner` to `guests`, the existing
+    example group. The global catalog rules already allow `Component`.
+  - **Examples:** the example entities, org and template, and their declared locations, are
+    not changed.
+  - **Network exposure:** set `backend.listen.host: 127.0.0.1` in `app-config.yaml`. Guest
+    sign-in needs no password, and read-only mode does not stop template runs or dry runs,
+    both of which use the GitHub token. `backend.baseUrl` stays `http://localhost:7007`.
+  - **Secrets:** none are added. Nothing in this plan needs a new token.
+
+  ## Testing Decisions
+
+  - One seam: the running app, tested with Playwright in the app package's `e2e-tests/`
+    folder. CI already starts the frontend and backend for it.
+  - Tests check external behavior only: HTTP status codes from the catalog API, the MCP tool
+    list, and what the browser shows. They do not read config files.
+  - API and MCP checks authenticate with a guest token from the running backend.
+  - No test may depend on `GITHUB_TOKEN` or on reaching GitHub.
+  - Entities appear some seconds after startup, so entity checks must poll.
+  - Prior art: the existing app e2e test, which signs in as guest and checks the sidebar.
+
+  ## Acceptance Criteria
+
+  Runtime checks assume `yarn start` is running and:
+
+  ```sh
+  TOKEN=$(curl -s http://localhost:7007/api/auth/guest/refresh | jq -r .backstageIdentity.token)
+  AUTH="Authorization: Bearer $TOKEN"
+  LOC='{"type":"url","target":"https://github.com/backstage/backstage/blob/master/catalog-info.yaml"}'
+  ID=00000000-0000-0000-0000-000000000000
+  ```
+
+  1. **Create is refused.**
+     `curl -i -X POST -H "$AUTH" -H 'Content-Type: application/json' -d "$LOC" http://localhost:7007/api/catalog/locations`
+     returns `403` with a message mentioning readonly mode.
+  2. **Update is refused.** The same body sent with `PUT` to
+     `http://localhost:7007/api/catalog/locations/$ID` returns `403`.
+  3. **Unregister is refused.**
+     `curl -i -X DELETE -H "$AUTH" http://localhost:7007/api/catalog/locations/$ID` returns
+     `403`.
+  4. **The repository's component is in the catalog.**
+     `curl -s -H "$AUTH" http://localhost:7007/api/catalog/entities/by-name/component/default/backstage`
+     returns the entity, with `spec.owner` equal to `guests` and an `ownedBy` relation to
+     `group:default/guests`.
+  5. **The examples are still there.** The same endpoint family returns `200` for
+     `component/default/example-website`, `api/default/example-grpc-api`,
+     `system/default/examples`, `group/default/guests`, `user/default/guest` and
+     `template/default/example-nodejs-template`.
+  6. **The plugin is gone.** `grep plugin-catalog-import packages/app/package.json` finds
+     nothing, and `yarn install --immutable` succeeds.
+  7. **The registration page is gone.** `http://localhost:3000/catalog-import` shows the
+     app's not-found page.
+  8. **The register entry points are gone.** Neither the sidebar nor the templates page at
+     `http://localhost:3000/create` shows "Register Existing Component".
+  9. **The unregister menu item is gone.** On
+     `http://localhost:3000/catalog/default/component/backstage`, the entity page's overflow
+     menu has no "Unregister entity" item and still has "Inspect entity" and "Copy entity
+     URL".
+  10. **MCP does not offer the write actions.** This lists the tool names:
+
+      ```sh
+      curl -s -X POST http://localhost:7007/api/mcp-actions/v1 -H "$AUTH" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | sed -n 's/^data: //p' | jq -r '.result.tools[].name'
+      ```
+
+      The output has neither `catalog.register-entity` nor `catalog.unregister-entity`, and
+      still has `catalog.query-catalog-entities`.
+  11. **MCP cannot call them by name.** By hand, run this only with the change applied,
+      because without it the call is a real registration request. The test run against `main`
+      in criterion 13 is the exception.
+
+      ```sh
+      curl -s -X POST http://localhost:7007/api/mcp-actions/v1 -H "$AUTH" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"catalog.register-entity","arguments":{"locationUrl":"https://github.com/backstage/backstage/blob/master/catalog-info.yaml"}}}' | sed -n 's/^data: //p' | jq -c '.result'
+      ```
+
+      The result has `"isError":true` and the text
+      `NotFoundError: Action "catalog.register-entity" not found`.
+  12. **The backend listens on IPv4 loopback only.**
+      `lsof -nP -iTCP:7007 -sTCP:LISTEN` shows `127.0.0.1:7007` and no `*:7007`. A request to
+      `http://[::1]:7007` is refused, while the app at `http://localhost:3000` still signs in
+      as guest and lists the catalog.
+  13. **Tests cover the change.** Playwright tests under `packages/app/e2e-tests/` assert
+      criteria 1–5 and 7–11, and for criterion 12 that a request to `http://[::1]:7007` is
+      refused. Each assertion about changed behavior fails on the code before this change.
+      The pull request description must contain both of these:
+      - The results of the new tests run against `main`, meaning with the test files applied
+        to `main` without the rest of the change: which failed and which passed. In the run
+        against main, the register call from criterion 11 succeeds. That is acceptable: the
+        in-memory database drops it on restart.
+      - For the `[::1]` check, either a link to a CI run that fails without the `host`
+        setting, or a statement that CI cannot show it. The check fails without the setting
+        on macOS, but the CI runner is unchecked.
+  14. **Nothing else moved.** `git diff --stat main` shows no change under `examples/` or to
+      `app-config.production.yaml`.
+  15. **Definition of done.** `yarn tsc`, `yarn lint:all`, `yarn prettier:check`,
+      `CI=true yarn test:all` and `CI=true yarn test:e2e` all pass.
+
+  ## Out of Scope
+
+  - Scaffolder registration. It may come back later and would need a different enforcement
+    mechanism, because read-only mode refuses it.
+  - GitHub discovery.
+  - Refusing entity deletion or refresh.
+  - Persisting the database.
+  - Authentication or a permission policy.
+  - The network binding of the production config, which sets its own `backend.listen`, and
+    of the frontend dev server.
+  - Editing `app-config.production.yaml`. The app is not deployed. The image's start command
+    loads `app-config.yaml` first, so it would inherit read-only mode, but its own location
+    list does not include the repository's component.
+  - Removing or replacing the example data.
+
+  ## Further Notes
+
+  - **Known limitation: the example template fails.** It is deliberately unchanged. A run
+    publishes a repository to GitHub, then fails at its `catalog:register` step, skips the
+    notification and leaves the repository behind.
+  - To add a source later, add a declared location. Under `yarn start` the config change is
+    picked up without a restart. Allow its kinds in `catalog.rules` or in the location's own
+    rules.
+
+  **Done when** the acceptance criteria 1–15 in the spec above pass.
 
   Deliver as one pull request that closes this issue.

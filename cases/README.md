@@ -15,5 +15,8 @@ Use the `.yaml` extension. A `.yml` file is an error, not ignored. Other files, 
 
 All fields are required and no others are allowed. Case names must be unique.
 
+A prompt must hold everything the agent needs, because a run has no network access and cannot follow links.
+A prompt copied from an issue has its linked documents copied in and says where they came from.
+
 Hidden tests are never stored in this folder or anywhere in this repository.
 A case only names them. They are kept in a separate private repository.
