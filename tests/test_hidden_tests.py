@@ -2,6 +2,7 @@ import json
 import os
 import socket
 import stat
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -134,6 +135,27 @@ def gone(pid: int) -> bool:
             return True
         time.sleep(0.05)
     return False
+
+
+def warm_up(fake: Path) -> None:
+    """Run a fake once, so that its first start is not part of a timed run.
+
+    The first start of a freshly written executable can take over half a second
+    on macOS, more than the timeouts the tests below set.
+    """
+    subprocess.run([str(fake)], check=True, stdout=subprocess.DEVNULL)
+
+
+def child_pid(fakes: Path) -> int:
+    """The pid the fake wrote; wait for it, so `gone` is never asked about nothing."""
+    path = fakes / "child.pid"
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        try:
+            return int(path.read_text())
+        except FileNotFoundError, ValueError:  # not written yet, or half written
+            time.sleep(0.05)
+    pytest.fail("the fake command never wrote child.pid")
 
 
 def test_defaults():
@@ -283,29 +305,31 @@ def test_install_exits_non_zero(graded, settings, fakes):
 
 
 def test_install_times_out(graded, settings, fakes):
+    warm_up(fakes / "install")
     (fakes / "install.mode").write_text("child-hang")
-    quick = GradeSettings(**{**settings.__dict__, "install_timeout_seconds": 0.5})
+    quick = GradeSettings(**{**settings.__dict__, "install_timeout_seconds": 1.5})
     result = run_hidden_tests(graded, quick)
     assert result.outcome == "install_failed"
     assert not (fakes / "test.call.json").exists()
-    assert gone(int((fakes / "child.pid").read_text()))
+    assert gone(child_pid(fakes))
 
 
 def test_test_run_times_out_and_leaves_no_child(graded, settings, fakes):
+    warm_up(fakes / "test")
     (fakes / "test.mode").write_text("child-hang")
-    quick = GradeSettings(**{**settings.__dict__, "test_timeout_seconds": 0.5})
+    quick = GradeSettings(**{**settings.__dict__, "test_timeout_seconds": 1.5})
     result = run_hidden_tests(graded, quick)
     assert result.outcome == "timeout"
     assert result.passed is False
     assert result.tests == ()
-    assert gone(int((fakes / "child.pid").read_text()))
+    assert gone(child_pid(fakes))
 
 
 def test_background_child_is_killed_when_the_command_ends(graded, settings, fakes):
     (fakes / "test.mode").write_text("child")
     result = run_hidden_tests(graded, settings)
     assert result.outcome == "passed"
-    assert gone(int((fakes / "child.pid").read_text()))
+    assert gone(child_pid(fakes))
 
 
 def test_missing_program_for_install(graded, settings, fakes):
