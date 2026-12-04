@@ -121,14 +121,24 @@ def extract_patch(run_dir: Path, base_commit: str) -> bytes:
         shutil.rmtree(scratch, ignore_errors=True)
 
 
-def apply_patch(patch: bytes, directory: Path) -> None:
+def apply_patch(patch: bytes, directory: Path, exclude: tuple[str, ...] = ()) -> None:
     """Apply patch to the files in directory, a git repository.
 
     Changes nothing if the patch does not apply. An empty patch changes
     nothing. git refuses paths outside the folder, and paths that go through
-    a symbolic link.
+    a symbolic link. A change to a path in exclude is left out, and a patch
+    that changes only excluded paths applies as an empty one.
     """
     _check_repository(directory)
     if not patch:
         return
-    _run(directory, "apply", "--binary", "--whitespace=nowarn", "-", stdin=patch)
+    excludes = [f"--exclude={path}" for path in exclude]
+    _run(
+        directory,
+        "apply",
+        "--binary",
+        "--whitespace=nowarn",
+        *excludes,
+        "-",
+        stdin=patch,
+    )

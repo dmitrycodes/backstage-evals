@@ -64,7 +64,7 @@ def _remove_entry(path: Path) -> None:
         shutil.rmtree(path)
 
 
-def _lay_over(overlay: Path, target: Path) -> None:
+def lay_over(overlay: Path, target: Path) -> None:
     """Copy the overlay onto target: replace same paths, keep the rest."""
     for current, dirs, files in os.walk(overlay):  # does not follow links
         relative = Path(current).relative_to(overlay)
@@ -113,7 +113,7 @@ def prepare_run_dir(
         _git(work, "checkout", "--quiet", "--detach", "FETCH_HEAD")
         shutil.rmtree(work / ".git")
         if arm.overlay is not None:
-            _lay_over(arm.overlay, work)
+            lay_over(arm.overlay, work)
         _git(work, "init", "--quiet", "--initial-branch", BRANCH)
         _git(work, "add", "--all", "--force")
         _git(
