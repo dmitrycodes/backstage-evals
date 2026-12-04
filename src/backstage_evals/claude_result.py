@@ -200,6 +200,10 @@ def claude_result(
     if not isinstance(final, str):
         final = None
 
+    session_id = data.get("session_id")
+    if not isinstance(session_id, str) or not session_id:
+        session_id = None
+
     sums = {
         field: sum(model[field] for model in per_model.values())
         for field, _ in TOKEN_FIELDS
@@ -230,5 +234,6 @@ def claude_result(
             "claude_duration_api_ms": data.get("duration_api_ms"),
             "final_message": None if final is None else final[:FINAL_MESSAGE_LIMIT],
             "final_message_chars": None if final is None else len(final),
+            "session_id": session_id,
         },
     )

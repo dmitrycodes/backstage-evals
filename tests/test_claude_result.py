@@ -100,7 +100,19 @@ def test_maps_every_row_of_the_table():
         "claude_duration_api_ms": 4000,
         "final_message": None,
         "final_message_chars": None,
+        "session_id": None,
     }
+
+
+def test_session_id_string_is_kept_as_it_is():
+    data = make_json(session_id="3f2a-Session_ID 1")
+    assert build(data).details["session_id"] == "3f2a-Session_ID 1"
+
+
+def test_session_id_missing_null_empty_or_not_a_string_is_none():
+    assert build(make_json()).details["session_id"] is None
+    for value in (None, "", 5, ["a"], {"a": "b"}, True):
+        assert build(make_json(session_id=value)).details["session_id"] is None
 
 
 def final_of(**changes):
