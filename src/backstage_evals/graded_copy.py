@@ -34,7 +34,7 @@ class GradedCopy:
     test_files: tuple[str, ...]
 
 
-def _find_test_files(folder: Path) -> tuple[str, ...]:
+def find_test_files(folder: Path) -> tuple[str, ...]:
     """Check the hidden-tests folder and list its test files."""
     if folder.is_symlink():
         raise GradeError(folder, "the hidden-tests folder is a symbolic link")
@@ -78,7 +78,7 @@ def prepare_graded_copy(
     at destination.
     """
     tests_folder = tests_root / CASES_FOLDER / case.hidden_tests
-    test_files = _find_test_files(tests_folder)
+    test_files = find_test_files(tests_folder)
     prepare_run_dir(case, arm, destination, source)
     try:
         apply_patch(patch, destination, exclude=PROTECTED_PATHS)
