@@ -478,3 +478,67 @@ def test_a_file_written_through_a_new_link_is_refused(
         apply_patch(patch, copy)
     assert list(outside.iterdir()) == []
     assert full_state(copy) == before
+
+
+def two_file_patch(prepare: Callable[[str], Path]) -> bytes:
+    run = prepare("run")
+    base = head_commit(run)
+    (run / "a.txt").write_text("one\nTWO\nthree\n")
+    (run / "new.txt").write_text("new\n")
+    return extract_patch(run, base)
+
+
+def test_exclude_leaves_out_the_excluded_path_and_applies_the_others(
+    prepare: Callable[[str], Path],
+) -> None:
+    patch = two_file_patch(prepare)
+    copy = prepare("copy")
+    apply_patch(patch, copy, exclude=("a.txt",))
+    assert (copy / "a.txt").read_text() == "one\ntwo\nthree\n"
+    assert (copy / "new.txt").read_text() == "new\n"
+
+
+def test_a_patch_of_only_excluded_paths_applies_as_an_empty_one(
+    prepare: Callable[[str], Path],
+) -> None:
+    patch = two_file_patch(prepare)
+    copy = prepare("copy")
+    before = full_state(copy)
+    apply_patch(patch, copy, exclude=("a.txt", "new.txt"))
+    assert full_state(copy) == before
+
+
+def test_an_empty_exclude_applies_all_of_the_patch(
+    prepare: Callable[[str], Path],
+) -> None:
+    patch = two_file_patch(prepare)
+    copy = prepare("copy")
+    apply_patch(patch, copy, exclude=())
+    assert (copy / "a.txt").read_text() == "one\nTWO\nthree\n"
+    assert (copy / "new.txt").read_text() == "new\n"
+
+
+def test_exclude_does_not_match_the_same_name_in_a_folder(
+    prepare: Callable[[str], Path],
+) -> None:
+    run = prepare("run")
+    base = head_commit(run)
+    (run / "sub").mkdir()
+    (run / "sub" / "a.txt").write_text("nested\n")
+    patch = extract_patch(run, base)
+    copy = prepare("copy")
+    apply_patch(patch, copy, exclude=("a.txt",))
+    assert (copy / "sub" / "a.txt").read_text() == "nested\n"
+
+
+def test_a_patch_that_does_not_apply_changes_nothing_with_exclude(
+    prepare: Callable[[str], Path],
+) -> None:
+    patch = two_file_patch(prepare)
+    copy = prepare("copy")
+    (copy / "a.txt").write_text("something else entirely\n")
+    before = full_state(copy)
+    with pytest.raises(PatchError, match="apply"):
+        apply_patch(patch, copy, exclude=("new.txt",))
+    assert full_state(copy) == before
+    assert not (copy / "new.txt").exists()
