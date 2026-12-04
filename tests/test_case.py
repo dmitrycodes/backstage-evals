@@ -1,3 +1,5 @@
+import hashlib
+import re
 from pathlib import Path
 
 import pytest
@@ -133,4 +135,42 @@ def test_cases_folder_has_no_manual_registration() -> None:
     assert case.starting_commit == "1a1bf220b2d8f1501377118980a1d07b220a074f"
     assert case.hidden_tests == "no-manual-registration"
     assert case.prompt.startswith("<!-- plan: no-manual-registration -->\n")
-    assert "1–15" in case.prompt
+
+
+SPEC_HEADER_START = (
+    "**Spec** (copied here from https://github.com/dmitrycodes/backstage-plans/"
+)
+# SHA-256 of no-manual-registration/SPEC.md at commit 7d05c3d3 of
+# dmitrycodes/backstage-plans, trailing whitespace removed, computed outside the code.
+SPEC_SHA256 = "1257201f7fbdce74a6088438da8859402ff03894b0a8feb257401b2b8b318bf3"
+
+
+def test_no_manual_registration_prompt_holds_the_spec() -> None:
+    cases = {case.name: case for case in load_cases()}
+    prompt = cases["no-manual-registration"].prompt
+    assert prompt.startswith("<!-- plan: no-manual-registration -->\n")
+    assert (
+        "\n**Done when** the acceptance criteria 1–15 in the spec above pass.\n"
+        in prompt
+    )
+    assert prompt.endswith("Deliver as one pull request that closes this issue.\n")
+
+    lines = prompt.split("\n")
+    header = [i for i, line in enumerate(lines) if line.startswith("**Spec**")]
+    assert len(header) == 1
+    assert lines[header[0]].startswith(SPEC_HEADER_START)
+    links = [
+        line
+        for i, line in enumerate(lines)
+        if re.search(r"\]\([^)]*backstage-plans", line) and i != header[0]
+    ]
+    assert links == []
+
+    start = header[0] + 2
+    end = lines.index(
+        "**Done when** the acceptance criteria 1–15 in the spec above pass."
+    )
+    assert lines[header[0] + 1] == ""
+    assert lines[end - 1] == ""
+    spec = "\n".join(lines[start : end - 1]).rstrip()
+    assert hashlib.sha256(spec.encode()).hexdigest() == SPEC_SHA256
