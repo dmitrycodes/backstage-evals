@@ -17,6 +17,9 @@ TOKEN_FIELDS = (
     ("output", "outputTokens"),
 )
 
+# The agent's last message is kept up to this many characters (not bytes).
+FINAL_MESSAGE_LIMIT = 4000
+
 
 class ClaudeResultError(ValueError):
     """A field this adapter requires is missing or has the wrong type.
@@ -193,6 +196,9 @@ def claude_result(
     cost_usd = _number(data, "total_cost_usd")
     subtype = _string(data, "subtype")
     denied = _denied_tools(data)
+    final = data.get("result")
+    if not isinstance(final, str):
+        final = None
 
     sums = {
         field: sum(model[field] for model in per_model.values())
@@ -222,5 +228,7 @@ def claude_result(
             "api_error_status": data.get("api_error_status"),
             "claude_duration_ms": data.get("duration_ms"),
             "claude_duration_api_ms": data.get("duration_api_ms"),
+            "final_message": None if final is None else final[:FINAL_MESSAGE_LIMIT],
+            "final_message_chars": None if final is None else len(final),
         },
     )

@@ -244,6 +244,8 @@ def test_passing_run(setup: Setup):
         "api_error_status",
         "claude_duration_ms",
         "claude_duration_api_ms",
+        "final_message",
+        "final_message_chars",
         "preamble_sha256",
         "patch_bytes",
         "grade",
