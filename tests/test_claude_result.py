@@ -47,7 +47,19 @@ def make_output(data, problem="", exit_code=0):
 
 
 def build(data, **kwargs):
-    return claude_result(make_output(data), "run-1", "case-a", "arm-a", 2, **kwargs)
+    return claude_result(
+        make_output(data),
+        run_id="run-1",
+        case="case-a",
+        arm="arm-a",
+        repeat=2,
+        **kwargs,
+    )
+
+
+def test_caller_arguments_are_keyword_only():
+    with pytest.raises(TypeError):
+        claude_result(make_output(make_json()), "run-1", "case-a", "arm-a", 1)
 
 
 def test_maps_every_row_of_the_table():
@@ -156,7 +168,7 @@ def test_non_zero_exit_with_complete_json_is_valid():
         subtype="error_max_turns", is_error=True, terminal_reason="max_turns"
     )
     output = make_output(data, problem="exited with code 1", exit_code=1)
-    result = claude_result(output, "run-1", "case-a", "arm-a", 1)
+    result = claude_result(output, run_id="run-1", case="case-a", arm="arm-a", repeat=1)
     assert result.valid is True
     assert result.subtype == "error_max_turns"
     assert result.terminal_reason == "max_turns"
@@ -166,7 +178,7 @@ def test_non_zero_exit_with_complete_json_is_valid():
 
 def test_no_json_is_invalid_with_the_problem():
     output = make_output(None, problem="timed out after 5 seconds", exit_code=None)
-    result = claude_result(output, "run-1", "case-a", "arm-a", 1)
+    result = claude_result(output, run_id="run-1", case="case-a", arm="arm-a", repeat=1)
     assert result.valid is False
     assert result.invalid_reason == "timed out after 5 seconds"
     assert result.tokens.input == result.tokens.cache_creation == 0
@@ -268,5 +280,5 @@ def test_input_is_not_changed():
     data = make_json(permission_denials=[{"tool_name": "Bash", "tool_input": {}}])
     before = copy.deepcopy(data)
     output = make_output(data)
-    claude_result(output, "run-1", "case-a", "arm-a", 1)
+    claude_result(output, run_id="run-1", case="case-a", arm="arm-a", repeat=1)
     assert output.json == before

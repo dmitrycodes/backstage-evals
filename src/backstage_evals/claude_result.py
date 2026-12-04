@@ -144,6 +144,7 @@ def _invalid(
 
 def claude_result(
     output: AgentOutput,
+    *,
     run_id: str,
     case: str,
     arm: str,
