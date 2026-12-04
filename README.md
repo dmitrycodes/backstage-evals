@@ -6,7 +6,9 @@ This is a personal learning project. The portal it works on is [`dmitrycodes/bac
 
 ## Status
 
-Design stage. The Python project is set up, but there is no harness code yet. The next step is a walking skeleton: one task, one configuration, one run, end to end.
+What exists: a case, two arms, a fixed preamble, and running one case under one arm and recording the result (`run_one` in `src/backstage_evals/run.py`).
+
+What is next: a command line, repeats, and tables.
 
 ## Running the checks
 

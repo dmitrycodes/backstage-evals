@@ -149,13 +149,13 @@ def _wait_for_free(ports: tuple[int, ...]) -> list[int]:
     return busy
 
 
-def _check_setup(graded: GradedCopy, settings: GradeSettings, env: dict) -> None:
-    nvmrc = graded.path / NVMRC
+def check_setup(folder: Path, settings: GradeSettings, env: dict) -> None:
+    nvmrc = folder / NVMRC
     if nvmrc.is_file():
         wanted = nvmrc.read_text().strip().removeprefix("v").strip()
         ran = _run(
             (settings.node, "--version"),
-            graded.path,
+            folder,
             env,
             NODE_VERSION_TIMEOUT_SECONDS,
         )
@@ -169,7 +169,7 @@ def _check_setup(graded: GradedCopy, settings: GradeSettings, env: dict) -> None
     busy = _busy_ports(settings.ports)
     if busy:
         raise GradeError(
-            graded.path,
+            folder,
             f"port {', '.join(map(str, busy))} already in use; the tests would "
             "run against somebody else's application",
         )
@@ -229,7 +229,7 @@ def run_hidden_tests(
     """
     settings = settings or GradeSettings()
     env = {k: v for k, v in os.environ.items() if k not in WITHHELD_ENV}
-    _check_setup(graded, settings, env)
+    check_setup(graded.path, settings, env)
 
     start = time.monotonic()
 
