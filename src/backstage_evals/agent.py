@@ -55,7 +55,7 @@ def build_args(settings: AgentSettings) -> list[str]:
     return args
 
 
-def _kill_group(proc: subprocess.Popen) -> None:
+def kill_group(proc: subprocess.Popen) -> None:
     try:
         os.killpg(proc.pid, signal.SIGKILL)
     except ProcessLookupError:
@@ -129,7 +129,7 @@ def run_agent(
                 problem = f"timed out after {settings.timeout_seconds} seconds"
             finally:
                 # Also stops anything the process left running.
-                _kill_group(proc)
+                kill_group(proc)
                 proc.wait()
                 for thread in threads:
                     thread.join(timeout=5)
