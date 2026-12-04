@@ -29,7 +29,7 @@ class PrepareError(ValueError):
         self.path = path
 
 
-def _git_env() -> dict[str, str]:
+def git_env() -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(
         GIT_CONFIG_NOSYSTEM="1",
@@ -49,7 +49,7 @@ def _git(cwd: Path, *args: str) -> None:
     result = subprocess.run(
         ["git", "-c", "core.autocrlf=false", "-c", "commit.gpgsign=false", *args],
         cwd=cwd,
-        env=_git_env(),
+        env=git_env(),
         capture_output=True,
         text=True,
     )
