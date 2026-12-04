@@ -44,6 +44,7 @@ Each task and configuration pair is repeated several times, because one run cann
 - Runs use Claude Code in headless mode (`claude -p --output-format json`).
 - Each run starts from a fresh copy of the repository with no remote and its history cut at the task's starting commit.
 - Runs are isolated from the person's own setup with `--setting-sources project --strict-mcp-config`, and a check at the start of a batch fails if a personal skill is visible.
+- Every run gets the same fixed preamble (`preamble.md`) in front of the case's prompt, for every case and every configuration. Its hash is recorded with each result (to be done in a later change). It says nothing about how to solve a task, nothing about what to do when stuck and nothing about being measured.
 - Dollar cost is recorded but not scored, because prompt caching changes it between runs. Tokens are scored.
 
 ## Hidden tests
