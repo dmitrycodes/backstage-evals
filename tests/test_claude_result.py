@@ -98,7 +98,47 @@ def test_maps_every_row_of_the_table():
         "api_error_status": None,
         "claude_duration_ms": 5000,
         "claude_duration_api_ms": 4000,
+        "final_message": None,
+        "final_message_chars": None,
     }
+
+
+def final_of(**changes):
+    details = build(make_json(**changes)).details
+    return details["final_message"], details["final_message_chars"]
+
+
+def test_short_final_message_is_kept_whole():
+    assert final_of(result="All done.") == ("All done.", 9)
+
+
+def test_long_final_message_is_cut_to_4000_characters():
+    message, chars = final_of(result="a" * 5000)
+    assert message == "a" * 4000
+    assert chars == 5000
+
+
+def test_final_message_is_cut_by_characters_not_bytes():
+    text = "a" * 3999 + "é" + "tail"
+    message, chars = final_of(result=text)
+    assert message == "a" * 3999 + "é"
+    assert len(message) == 4000
+    assert chars == len(text) == 4004
+
+
+def test_empty_final_message_is_kept():
+    assert final_of(result="") == ("", 0)
+
+
+def test_final_message_missing_null_or_not_a_string_is_none():
+    assert final_of() == (None, None)
+    for value in (None, 5, ["a"], {"a": "b"}, True):
+        assert final_of(result=value) == (None, None)
+
+
+def test_invalid_record_has_no_details_even_with_a_result():
+    data = make_json(result="text", modelUsage={})
+    assert build(data).details is None
 
 
 def test_role_and_runner_arguments():

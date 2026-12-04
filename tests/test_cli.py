@@ -14,6 +14,7 @@ ARM_A = "agents-phase-0"
 ARM_B = "agents-after-pr-13"
 SECRET_LOG = "MADE-UP-LOG-TAIL"
 SECRET_TITLE = "made-up hidden test title"
+FINAL_MESSAGE = "made-up final message of the agent"
 
 
 @pytest.fixture(autouse=True)
@@ -66,7 +67,9 @@ def make_record(
         valid=valid,
         invalid_reason=None if valid else "timeout",
         passed=passed,
-        details={"grade": grade} if with_grade else None,
+        details={"grade": grade, "final_message": FINAL_MESSAGE}
+        if with_grade
+        else None,
     )
 
 
@@ -249,6 +252,7 @@ def test_nothing_printed_holds_details(fake, capsys):
     for text in (captured.out, captured.err):
         assert SECRET_LOG not in text
         assert SECRET_TITLE not in text
+        assert FINAL_MESSAGE not in text
         assert prompt_line not in text
 
 
