@@ -246,6 +246,7 @@ def test_passing_run(setup: Setup):
         "claude_duration_api_ms",
         "final_message",
         "final_message_chars",
+        "session_id",
         "preamble_sha256",
         "patch_bytes",
         "grade",
