@@ -6,9 +6,9 @@ This is a personal learning project. The portal it works on is [`dmitrycodes/bac
 
 ## Status
 
-What exists: a case, two arms, a fixed preamble, and running one case under one arm and recording the result (`run_one` in `src/backstage_evals/run.py`).
+What exists: a case, two arms, a fixed preamble, running one case under one arm and recording the result (`run_one` in `src/backstage_evals/run.py`), and a command line that runs a batch of one case, one or more arms and several repeats.
 
-What is next: a command line, repeats, and tables.
+What is next: the table and the first real baseline runs.
 
 ## Running the checks
 
@@ -22,6 +22,12 @@ pre-commit run --all-files                             # secret scan (gitleaks)
 ```
 
 CI runs the same checks on every pull request and on pushes to main.
+
+Run a batch (needs `HIDDEN_TESTS_ROOT`; more than 6 runs need `--yes`):
+
+```sh
+uv run backstage-evals run --case NAME --arms ARM[,ARM...] --repeats N [--yes] [--keep]
+```
 
 ## The idea
 
