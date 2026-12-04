@@ -39,6 +39,8 @@ The work is done when all four pass.
 - When adding or changing a GitHub Action, pin it to a commit SHA at its latest
   release, checked on GitHub, not from memory.
 - Keep to one change per PR, with no unrelated files.
+- Change files with the edit tool (the write tool for a new file), not a Python, `sed` or `awk`
+  script; if a script is unavoidable, its search text must occur exactly once in the file.
 - Don't edit `AGENTS.md`, `CLAUDE.md`, `.github/` or `.pre-commit-config.yaml`
   unless the issue asks for it.
 - A test that expects an error checks the specific error, not only that some
@@ -58,13 +60,11 @@ The work is done when all four pass.
 5. Open a pull request that closes the issue (`Closes #N`). The branch name
    contains the issue number. Fill in `.github/pull_request_template.md` for the
    description. Report the result of each command from step 4 there.
-   Write the description to a file with the file-writing tool, not `cat`, `echo`
-   or a heredoc, and pass it with `gh pr create --body-file` once the file exists
-   and is not empty. Run commit, push and create as separate commands, checking
-   each result first. Never pipe `git push` or `gh pr create` (it hides a failure)
-   or run `--body-file` in a call with, or right after, an unchecked command.
-   Change files with the edit tool (the write tool for a new file), not a Python,
-   `sed` or `awk` script; if a script is unavoidable, its search text must occur once.
+   Write the description to a file with the file-writing tool, not `cat`, `echo` or a heredoc.
+   Run `git commit`, `git push` and `gh pr create` as separate commands, checking each result.
+   Never pipe `git push` or `gh pr create`: a pipe hides a failure. Run
+   `gh pr create --body-file` only if the file exists and is not empty, and never in the
+   same call as, or right after, a command whose result you have not checked.
 
 Never report a criterion as done unless you checked it. If you cannot check
 one, report it as "could not check" and give the reason. A criterion that only
@@ -91,8 +91,8 @@ tool, under "Not checked or unclear" in the pull request description.
 5. Post one comment on the pull request saying what changed for each comment
    and for each failed check.
    Update the description so its checks section matches the latest run.
-   Write it to a file with the file-writing tool and apply it with `gh pr edit
-   --body-file` only if the file exists, is not empty and follows no unchecked command.
+   Write it to a file with the file-writing tool, then run `gh pr edit --body-file` only
+   if the file exists, is not empty and does not follow an unchecked command.
 
 If a comment is unclear or conflicts with the issue, don't guess: reply on the
 pull request saying what is unclear and change nothing for that comment.
